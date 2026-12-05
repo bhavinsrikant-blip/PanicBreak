@@ -19,6 +19,7 @@ import type {
   ScamAnalysisResult,
 } from '../types/analysis';
 import {ConversationAnalyser} from './ConversationAnalyser';
+import DecryptedText from './DecryptedText';
 import {PWAInstallButton} from './PWAInstallButton';
 
 interface HomeDashboardProps {
@@ -65,9 +66,26 @@ export function HomeDashboard({
       >
         <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0F172A]/82 backdrop-blur-md p-6 sm:p-8 lg:col-span-7">
           <div>
-            <p className="text-sm font-semibold tracking-wide text-yellow-400">
-              Pause. Verify. Protect.
-            </p>
+            <div className="mb-3">
+              <DecryptedText
+                text="PAUSE. VERIFY. PROTECT."
+                animateOn="inViewHover"
+                effect="scramble"
+                sequential={true}
+                revealDirection="start"
+                speed={60}
+                maxIterations={10}
+                hoverRadius={100}
+                scrambleColor="#38bdf8"
+                loop={false}
+                loopDelay={2000}
+                useOriginalCharsOnly={false}
+                characters="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!@#$%^&*()_+"
+                parentClassName="font-display text-lg font-extrabold tracking-[0.08em] sm:text-2xl lg:text-[1.65rem] leading-tight select-none"
+                className="text-yellow-400"
+                encryptedClassName="font-mono text-sky-400"
+              />
+            </div>
             <h1
               id="hero-heading"
               className="mt-2 font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-[2.65rem] lg:leading-[1.15] [text-wrap:balance]"
