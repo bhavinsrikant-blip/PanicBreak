@@ -39,6 +39,7 @@ interface FindingItem {
   meta: string;
   fullText: string;
   evidence?: string;
+  recommendedAction?: string;
   icon: ReactElement;
 }
 
@@ -130,16 +131,27 @@ export function AnalysisResults({
       });
     });
 
-    result.manipulationTactics.forEach((tactic, idx) => {
+    result.manipulationTactics.forEach((item, idx) => {
+      const icon =
+        item.riskLevel === 'CRITICAL' ? (
+          <AlertOctagon className="h-4 w-4 text-red-400" />
+        ) : item.riskLevel === 'HIGH' ? (
+          <AlertTriangle className="h-4 w-4 text-orange-400" />
+        ) : (
+          <AlertTriangle className="h-4 w-4 text-amber-400" />
+        );
+
       items.push({
         id: `tactic-${idx}`,
         category: 'tactics',
-        categoryLabel: 'Manipulation Tactic',
-        title: tactic,
-        description: 'Psychological pressure pattern detected in conversation',
-        meta: 'TACTIC',
-        fullText: tactic,
-        icon: <AlertTriangle className="h-4 w-4 text-amber-400" />,
+        categoryLabel: 'Detected Manipulation Tactic',
+        title: item.tactic,
+        description: item.explanation,
+        meta: item.riskLevel,
+        fullText: item.explanation,
+        evidence: item.evidence,
+        recommendedAction: item.recommendedAction,
+        icon,
       });
     });
 
@@ -215,13 +227,23 @@ export function AnalysisResults({
       '',
       `Summary: ${result.summary}`,
       '',
+      ...(result.manipulationTactics.length > 0
+        ? [
+            'DETECTED MANIPULATION TACTICS:',
+            ...result.manipulationTactics.map(
+              (t, i) =>
+                `${i + 1}. ${t.tactic} [${t.riskLevel}] — Evidence: "${t.evidence}" | Action: ${t.recommendedAction}`
+            ),
+            '',
+          ]
+        : []),
       'IMMEDIATE PROTECTIVE ACTIONS:',
       ...result.immediateActions.map((step, i) => `${i + 1}. ${step}`),
       '',
       'INDEPENDENT VERIFICATION STEPS:',
       ...result.verificationSteps.map((step, i) => `${i + 1}. ${step}`),
       '',
-      'If financial fraud occurred, call 1930 or report at https://cybercrime.gov.in.',
+      'If financial fraud occurred, call 1930 or report at https://cybercrime.gov.in/.',
       'If in immediate physical danger, call 112.',
     ].join('\n');
 
@@ -505,6 +527,17 @@ export function AnalysisResults({
                   <p className="text-sm leading-relaxed text-slate-300">
                     {selectedFinding.fullText}
                   </p>
+
+                  {selectedFinding.recommendedAction && (
+                    <div className="rounded-lg border border-emerald-500/35 bg-emerald-950/20 px-3.5 py-2.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                        Recommended Action
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-emerald-100">
+                        {selectedFinding.recommendedAction}
+                      </p>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <p className="text-sm text-slate-400">

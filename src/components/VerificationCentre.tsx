@@ -112,7 +112,9 @@ export function VerificationCentre({
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-medium text-yellow-400">
-                      {guide.subtitle}
+                      {guide.id === 'recruiter-job'
+                        ? `JobShield · ${guide.subtitle}`
+                        : guide.subtitle}
                     </p>
                     <h3 className="mt-1 font-display text-lg font-bold text-white">
                       {guide.title}

@@ -217,17 +217,17 @@ export const VERIFICATION_GUIDES: VerificationGuideItem[] = [
   },
   {
     id: 'recruiter-job',
-    title: 'Employers, Recruiters & Job Offers',
-    subtitle: 'Spotting advance-fee recruitment scams',
+    title: 'Employers, Recruiters, Jobs & Internships',
+    subtitle: 'Spotting advance-fee job and internship scams',
     realityCheck:
-      'Legitimate employers pay you for work—they never ask candidates to pay a registration fee, laptop deposit, or verification fee to unlock an offer.',
+      'Legitimate employers and internship programmes pay or train you fairly—they never ask candidates to pay a registration fee, certificate charge, laptop deposit, or verification fee to unlock an offer.',
     steps: [
       'Verify the company’s official careers website directly via a fresh web search (not links in the message).',
       'Check whether the recruiter’s email domain matches the real company domain rather than free webmail or messaging-only accounts.',
-      'Be cautious of "no interview needed" or "pay within 30 minutes to hold your seat" pressure.',
+      'Be cautious of "no interview needed" or "pay within 30 minutes to hold your internship or job seat" pressure.',
     ],
     neverDo:
-      'Never pay a refundable deposit, training fee, or equipment fee before signing a verified contract.',
+      'Never pay a refundable deposit, training fee, certificate charge, or equipment fee before signing a verified contract.',
   },
 ];
 

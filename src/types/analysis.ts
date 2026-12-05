@@ -26,6 +26,8 @@ export type RiskLevel =
   | 'CRITICAL'
   | 'INCONCLUSIVE';
 
+export type TacticRiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
 export type ConfidenceLevel = 'LOW' | 'MEDIUM' | 'HIGH';
 
 export type InteractionType = (typeof INTERACTION_TYPES)[number];
@@ -38,12 +40,20 @@ export interface RedFlagItem {
   explanation: string;
 }
 
+export interface DetectedTacticItem {
+  tactic: string;
+  evidence: string;
+  explanation: string;
+  riskLevel: TacticRiskLevel;
+  recommendedAction: string;
+}
+
 export interface ScamAnalysisResult {
   riskLevel: RiskLevel;
   scamCategory: string;
   summary: string;
   redFlags: RedFlagItem[];
-  manipulationTactics: string[];
+  manipulationTactics: DetectedTacticItem[];
   immediateActions: string[];
   verificationSteps: string[];
   confidence: ConfidenceLevel;

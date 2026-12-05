@@ -303,12 +303,12 @@ export function EmergencyMode({
                   <span>
                     Report cybercrime at{' '}
                     <a
-                      href="https://www.cybercrime.gov.in/"
+                      href="https://cybercrime.gov.in/"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 font-semibold text-yellow-400 underline underline-offset-4 hover:text-yellow-300"
                     >
-                      https://www.cybercrime.gov.in/
+                      https://cybercrime.gov.in/
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                     .
@@ -343,7 +343,7 @@ export function EmergencyMode({
             <p className="mt-1 text-sm text-slate-300">
               National Cybercrime Helpline (India). Also report at{' '}
               <a
-                href="https://www.cybercrime.gov.in/"
+                href="https://cybercrime.gov.in/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 font-medium text-yellow-400 underline underline-offset-4 hover:text-yellow-300"
