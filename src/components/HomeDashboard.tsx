@@ -21,6 +21,17 @@ import type {
 import {ConversationAnalyser} from './ConversationAnalyser';
 import DecryptedText from './DecryptedText';
 import {PWAInstallButton} from './PWAInstallButton';
+import SpotlightCard from './SpotlightCard';
+
+const SPOTLIGHT_SURFACE_STYLE = {
+  '--spotlight-card-surface': 'rgba(15, 23, 42, 0.84)',
+  '--spotlight-card-border': 'rgba(56, 189, 248, 0.22)',
+} as React.CSSProperties;
+
+const SCENARIO_SPOTLIGHT_STYLE = {
+  '--spotlight-card-surface': 'rgba(11, 17, 32, 0.92)',
+  '--spotlight-card-border': 'rgba(56, 189, 248, 0.2)',
+} as React.CSSProperties;
 
 interface HomeDashboardProps {
   transcript: string;
@@ -123,7 +134,22 @@ export function HomeDashboard({
         </div>
 
         {/* Right Column: Quick Safety Checklist */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0F172A]/82 backdrop-blur-md p-6 sm:p-8 lg:col-span-5">
+        <SpotlightCard
+          theme="dark"
+          spotlightColor="#38bdf8"
+          intensity={0.15}
+          spotlightSize={240}
+          softness={0.7}
+          shape="circle"
+          borderGlow={0.6}
+          proximity={80}
+          smoothing={0.3}
+          grain={0}
+          ambient={false}
+          flare={true}
+          style={SPOTLIGHT_SURFACE_STYLE}
+          className="flex flex-col justify-between backdrop-blur-md !p-6 sm:!p-8 !rounded-2xl lg:col-span-5"
+        >
           <div>
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-lg font-bold text-white">
@@ -180,12 +206,12 @@ export function HomeDashboard({
             >
               <span className="flex items-center gap-2">
                 <AlertOctagon className="h-4 w-4 text-red-400" />
-                Open Offline 7-Step Emergency Action Plan
+                Open Offline 4-Step Emergency Plan
               </span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
-        </div>
+        </SpotlightCard>
       </section>
 
       {/* Primary Conversation Analyser Workspace */}
@@ -231,11 +257,22 @@ export function HomeDashboard({
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {SAMPLE_SCENARIOS.slice(0, 4).map((scenario) => (
-            <button
+            <SpotlightCard
               key={scenario.id}
-              type="button"
-              onClick={() => onSelectScenario(scenario)}
-              className="flex flex-col justify-between rounded-xl border border-slate-800 bg-[#0B1120] p-4 text-left transition-colors hover:border-yellow-400/50 hover:bg-slate-900"
+              theme="dark"
+              spotlightColor="#38bdf8"
+              intensity={0.15}
+              spotlightSize={240}
+              softness={0.7}
+              shape="circle"
+              borderGlow={0.6}
+              proximity={80}
+              smoothing={0.3}
+              grain={0}
+              ambient={false}
+              flare={true}
+              style={SCENARIO_SPOTLIGHT_STYLE}
+              className="flex flex-col justify-between !p-4 !rounded-xl"
             >
               <div>
                 <p className="text-xs font-medium text-yellow-400">
@@ -248,11 +285,15 @@ export function HomeDashboard({
                   {scenario.summary}
                 </p>
               </div>
-              <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-slate-200">
-                Load in analyser
+              <button
+                type="button"
+                onClick={() => onSelectScenario(scenario)}
+                className="mt-4 inline-flex min-h-[40px] w-full items-center justify-between rounded-lg border border-slate-700/80 bg-[#080E1A]/90 px-3 py-2 text-xs font-semibold text-slate-100 transition-colors hover:border-yellow-400/60 hover:text-yellow-300"
+              >
+                <span>Load in analyser</span>
                 <ArrowRight className="h-3.5 w-3.5 text-yellow-400" />
-              </span>
-            </button>
+              </button>
+            </SpotlightCard>
           ))}
         </div>
       </section>

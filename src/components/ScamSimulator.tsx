@@ -1,5 +1,11 @@
 import {ArrowRight, FlaskConical, ShieldCheck} from 'lucide-react';
 import {SAMPLE_SCENARIOS, type ScamScenario} from '../data/scamData';
+import SpotlightCard from './SpotlightCard';
+
+const SPOTLIGHT_SIMULATOR_STYLE = {
+  '--spotlight-card-surface': 'rgba(15, 23, 42, 0.85)',
+  '--spotlight-card-border': 'rgba(56, 189, 248, 0.22)',
+} as React.CSSProperties;
 
 interface ScamSimulatorProps {
   onSelectScenario: (scenario: ScamScenario) => void;
@@ -32,12 +38,25 @@ export function ScamSimulator({onSelectScenario}: ScamSimulatorProps) {
 
       <div className="grid gap-5 md:grid-cols-2">
         {SAMPLE_SCENARIOS.map((scenario) => (
-          <article
+          <SpotlightCard
             key={scenario.id}
-            className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0F172A]/85 backdrop-blur-md p-6 transition-colors hover:border-slate-700"
+            theme="dark"
+            spotlightColor="#38bdf8"
+            intensity={0.15}
+            spotlightSize={240}
+            softness={0.7}
+            shape="circle"
+            borderGlow={0.6}
+            proximity={80}
+            smoothing={0.3}
+            grain={0}
+            ambient={false}
+            flare={true}
+            style={SPOTLIGHT_SIMULATOR_STYLE}
+            className="flex flex-col justify-between backdrop-blur-md !p-6 !rounded-2xl"
           >
             <div>
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-400">
                 <span
                   className={
                     scenario.isBenignExample
@@ -79,7 +98,7 @@ export function ScamSimulator({onSelectScenario}: ScamSimulatorProps) {
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
-          </article>
+          </SpotlightCard>
         ))}
       </div>
     </section>

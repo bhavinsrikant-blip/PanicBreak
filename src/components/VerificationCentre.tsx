@@ -12,6 +12,12 @@ import {
   OFFICIAL_REPORTING_LINKS,
   VERIFICATION_GUIDES,
 } from '../data/scamData';
+import SpotlightCard from './SpotlightCard';
+
+const SPOTLIGHT_GUIDE_STYLE = {
+  '--spotlight-card-surface': 'rgba(15, 23, 42, 0.85)',
+  '--spotlight-card-border': 'rgba(56, 189, 248, 0.22)',
+} as React.CSSProperties;
 
 interface VerificationCentreProps {
   onGoToAnalyser: () => void;
@@ -85,9 +91,22 @@ export function VerificationCentre({
         </h2>
         <div className="grid gap-6 lg:grid-cols-2">
           {VERIFICATION_GUIDES.map((guide) => (
-            <article
+            <SpotlightCard
               key={guide.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0F172A]/85 backdrop-blur-md p-6"
+              theme="dark"
+              spotlightColor="#38bdf8"
+              intensity={0.15}
+              spotlightSize={240}
+              softness={0.7}
+              shape="circle"
+              borderGlow={0.6}
+              proximity={80}
+              smoothing={0.3}
+              grain={0}
+              ambient={false}
+              flare={true}
+              style={SPOTLIGHT_GUIDE_STYLE}
+              className="flex flex-col justify-between backdrop-blur-md !p-6 !rounded-2xl"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -128,7 +147,7 @@ export function VerificationCentre({
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
                 <span>{guide.neverDo}</span>
               </div>
-            </article>
+            </SpotlightCard>
           ))}
         </div>
       </div>
