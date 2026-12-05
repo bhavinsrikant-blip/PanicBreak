@@ -1,4 +1,4 @@
-import {ArrowRight, FlaskConical, ShieldCheck} from 'lucide-react';
+import {ArrowRight, Eye, FlaskConical, ShieldCheck} from 'lucide-react';
 import {SAMPLE_SCENARIOS, type ScamScenario} from '../data/scamData';
 import SpotlightCard from './SpotlightCard';
 
@@ -9,9 +9,13 @@ const SPOTLIGHT_SIMULATOR_STYLE = {
 
 interface ScamSimulatorProps {
   onSelectScenario: (scenario: ScamScenario) => void;
+  onPreviewSampleDemo: (scenario: ScamScenario) => void;
 }
 
-export function ScamSimulator({onSelectScenario}: ScamSimulatorProps) {
+export function ScamSimulator({
+  onSelectScenario,
+  onPreviewSampleDemo,
+}: ScamSimulatorProps) {
   return (
     <section
       aria-labelledby="simulator-heading"
@@ -29,10 +33,9 @@ export function ScamSimulator({onSelectScenario}: ScamSimulatorProps) {
           Practise spotting hook-stage manipulation
         </h1>
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">
-          Choose a realistic scenario below to load it directly into the AI
-          Conversation Analyser. Each sample is sent live to the Gemini model so
-          you can inspect how PanicBreak evaluates real warning signs—and how it
-          handles legitimate messages without false alarms.
+          Choose a realistic scenario below to load it into the AI Conversation
+          Analyser for live Gemini evaluation, or preview a clearly labelled
+          offline sample demo briefing without using API quota.
         </p>
       </div>
 
@@ -85,17 +88,26 @@ export function ScamSimulator({onSelectScenario}: ScamSimulatorProps) {
               </div>
             </div>
 
-            <div className="mt-5 pt-2">
+            <div className="mt-5 flex flex-col gap-2 pt-2 sm:flex-row">
               <button
                 type="button"
                 onClick={() => onSelectScenario(scenario)}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-yellow-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition-colors hover:bg-yellow-300"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-yellow-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition-colors hover:bg-yellow-300"
               >
                 {scenario.isBenignExample ? (
                   <ShieldCheck className="h-4 w-4" />
                 ) : null}
                 <span>Load into AI Analyser</span>
                 <ArrowRight className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onPreviewSampleDemo(scenario)}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-sky-300 transition-colors hover:border-sky-400/50 hover:text-sky-200 whitespace-nowrap"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                <span>Sample Demo (Not AI)</span>
               </button>
             </div>
           </SpotlightCard>

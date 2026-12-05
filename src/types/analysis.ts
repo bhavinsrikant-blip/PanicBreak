@@ -59,6 +59,8 @@ export interface ScamAnalysisResult {
   verificationSteps: string[];
   confidence: ConfidenceLevel;
   limitations: string[];
+  isSampleDemo?: boolean;
+  sampleScenarioTitle?: string;
 }
 
 export interface AnalyzeRequestPayload {

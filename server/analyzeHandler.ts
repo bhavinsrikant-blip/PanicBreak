@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {GoogleGenAI, ThinkingLevel, Type} from '@google/genai';
 import {
   CLAIMED_IDENTITIES,
@@ -46,12 +47,41 @@ const DEPRECATED_MODELS = new Set([
   'gemini-2.0-flash-thinking',
 ]);
 
-const DEFAULT_MODEL = 'gemini-4-hydrogen';
+// Paid-only models blocked to keep runtime strictly Free Tier compatible
+const PAID_ONLY_MODELS = new Set([
+  'gemini-4-carbon',
+  'gemini-4-neon',
+  'gemini-4-argon',
+  'gemini-3-pro-image',
+  'gemini-nano-banana-2.1',
+  'gemini-3.1-flash-lite-image',
+  'gemini-omni-1.2-flash',
+  'genie-4',
+  'lyria-3-clip-preview',
+  'lyria-3-pro-preview',
+]);
+
+// Verified available Free-Tier text & multimodal model on this project runtime
+const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
 
 // Simple sliding-window in-memory rate limiter (bounded map size)
 const rateLimitMap = new Map<string, number[]>();
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 30;
+
+// Bounded short-TTL server cache & in-flight coalescer to avoid duplicate Free Tier calls
+const CACHE_TTL_MS = 10 * 60_000;
+const CACHE_MAX_ENTRIES = 64;
+const serverResponseCache = new Map<
+  string,
+  {expiresAt: number; result: ScamAnalysisResult}
+>();
+const inFlightRequests = new Map<string, Promise<AnalyzeHandlerResponse>>();
+
+export function clearServerAnalysisCacheForTests(): void {
+  serverResponseCache.clear();
+  inFlightRequests.clear();
+}
 
 export function checkRateLimit(clientKey: string): boolean {
   const now = Date.now();
@@ -74,9 +104,13 @@ export function isApiConfigured(): boolean {
   return Boolean(key && key !== 'MY_GEMINI_API_KEY');
 }
 
-function getSelectedModel(): string {
+export function getSelectedModel(): string {
   const configured = process.env.GEMINI_MODEL?.trim();
-  if (!configured || DEPRECATED_MODELS.has(configured)) {
+  if (
+    !configured ||
+    DEPRECATED_MODELS.has(configured) ||
+    PAID_ONLY_MODELS.has(configured)
+  ) {
     return DEFAULT_MODEL;
   }
   return configured;
@@ -608,184 +642,214 @@ export async function analyzeConversation(
     };
   }
 
-  const apiKey = process.env.GEMINI_API_KEY!.trim();
   const model = getSelectedModel();
-
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-
-  const userPrompt = [
-    `Interaction channel: ${interactionType}`,
-    `Claimed identity of the other party: ${claimedIdentity}`,
-    imagePart
-      ? 'Screenshot attached: YES. First transcribe all visible text verbatim into extractedText, then analyse both the extracted screenshot text and any typed context below.'
-      : 'Screenshot attached: NO.',
-    '',
-    'Analyse the following untrusted conversation transcript for scam and social-engineering indicators:',
-    '<untrusted_transcript>',
-    transcript ||
-      '(No typed transcript provided—extract and analyse all visible text from the attached screenshot.)',
-    '</untrusted_transcript>',
-  ].join('\n');
-
-  const timeoutMs = 28_000;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  try {
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        reject(new Error('GEMINI_TIMEOUT'));
-      }, timeoutMs);
-    });
-
-    const supportsThinkingLevel =
-      model.startsWith('gemini-4') || model.startsWith('gemini-3');
-
-    const contents = imagePart
-      ? {
-          parts: [{inlineData: imagePart}, {text: userPrompt}],
-        }
-      : userPrompt;
-
-    const callModel = async () => {
-      return ai.models.generateContent({
+  const cacheKey = createHash('sha256')
+    .update(
+      JSON.stringify({
         model,
-        contents,
-        config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
-          responseMimeType: 'application/json',
-          responseSchema: RESPONSE_SCHEMA,
-          ...(supportsThinkingLevel
-            ? {thinkingConfig: {thinkingLevel: ThinkingLevel.LOW}}
-            : {}),
-        },
-      });
-    };
+        interactionType,
+        claimedIdentity,
+        transcript,
+        imageMimeType: imagePart?.mimeType ?? '',
+        imageData: imagePart?.data ?? '',
+      })
+    )
+    .digest('hex');
 
-    const callWithSingleRetry = async () => {
-      try {
-        return await callModel();
-      } catch (firstErr: unknown) {
-        const msg =
-          firstErr instanceof Error ? firstErr.message : String(firstErr);
-        if (
-          msg.includes('API_KEY_INVALID') ||
-          msg.includes('PERMISSION_DENIED') ||
-          msg.includes('RESOURCE_EXHAUSTED') ||
-          /\b429\b/.test(msg) ||
-          /\b403\b/.test(msg) ||
-          /\b400\b/.test(msg)
-        ) {
-          throw firstErr;
-        }
-        await new Promise((r) => setTimeout(r, 450));
-        return callModel();
-      }
-    };
-
-    const response = await Promise.race([callWithSingleRetry(), timeoutPromise]);
-    const rawText = response.text?.trim() ?? '';
-    const text = rawText
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/```$/i, '')
-      .trim();
-
-    if (!text) {
-      return {
-        status: 502,
-        body: {
-          error:
-            'The analysis service returned an empty response. Please try again.',
-          code: 'MALFORMED_AI_RESPONSE',
-        },
-      };
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      return {
-        status: 502,
-        body: {
-          error:
-            'The analysis response was not formatted properly. Please click Retry Analysis.',
-          code: 'MALFORMED_AI_RESPONSE',
-        },
-      };
-    }
-
-    const validated = validateAnalysisResult(parsed, transcript);
-    if (!validated) {
-      return {
-        status: 502,
-        body: {
-          error:
-            'The analysis output did not pass safety validation. Please retry.',
-          code: 'MALFORMED_AI_RESPONSE',
-        },
-      };
-    }
-
+  const now = Date.now();
+  const cachedEntry = serverResponseCache.get(cacheKey);
+  if (cachedEntry && cachedEntry.expiresAt > now) {
     return {
       status: 200,
-      body: validated,
+      body: cachedEntry.result,
     };
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-
-    if (message === 'GEMINI_TIMEOUT') {
-      return {
-        status: 504,
-        body: {
-          error:
-            'The analysis took too long to respond. Please check your connection and retry, or follow the Emergency Help steps immediately.',
-          code: 'TIMEOUT',
-        },
-      };
-    }
-
-    if (
-      message.includes('API_KEY_INVALID') ||
-      message.includes('PERMISSION_DENIED') ||
-      /\b403\b/.test(message)
-    ) {
-      return {
-        status: 503,
-        body: {
-          error:
-            'The server Gemini API key is invalid or lacks permission. Please verify GEMINI_API_KEY in Settings > Secrets.',
-          code: 'API_NOT_CONFIGURED',
-        },
-      };
-    }
-
-    if (message.includes('RESOURCE_EXHAUSTED') || message.includes('429')) {
-      return {
-        status: 429,
-        body: {
-          error:
-            'The AI service is temporarily busy. Please wait a moment and try again, or use Emergency Help guidance right away.',
-          code: 'RATE_LIMITED',
-        },
-      };
-    }
-
-    return {
-      status: 502,
-      body: {
-        error:
-          'Unable to complete AI analysis right now. Please try again, or use the Emergency Help checklist immediately if you are being pressured.',
-        code: 'UPSTREAM_ERROR',
-      },
-    };
-  } finally {
-    if (timer) clearTimeout(timer);
   }
+  if (cachedEntry) {
+    serverResponseCache.delete(cacheKey);
+  }
+
+  const existingInFlight = inFlightRequests.get(cacheKey);
+  if (existingInFlight) {
+    return existingInFlight;
+  }
+
+  const executeSingleRequest = async (): Promise<AnalyzeHandlerResponse> => {
+    const apiKey = process.env.GEMINI_API_KEY!.trim();
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+
+    const userPrompt = [
+      `Interaction channel: ${interactionType}`,
+      `Claimed identity of the other party: ${claimedIdentity}`,
+      imagePart
+        ? 'Screenshot attached: YES. First transcribe all visible text verbatim into extractedText, then analyse both the extracted screenshot text and any typed context below.'
+        : 'Screenshot attached: NO.',
+      '',
+      'Analyse the following untrusted conversation transcript for scam and social-engineering indicators:',
+      '<untrusted_transcript>',
+      transcript ||
+        '(No typed transcript provided—extract and analyse all visible text from the attached screenshot.)',
+      '</untrusted_transcript>',
+    ].join('\n');
+
+    const timeoutMs = 28_000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    try {
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error('GEMINI_TIMEOUT'));
+        }, timeoutMs);
+      });
+
+      const isFlashLite = model === 'gemini-3.1-flash-lite';
+      const supportsLowThinking =
+        model.startsWith('gemini-4') || model.startsWith('gemini-3');
+
+      // Single Gemini API call (zero automatic retries to protect Free Tier quota)
+      const response = await Promise.race([
+        ai.models.generateContent({
+          model,
+          contents: imagePart
+            ? {
+                parts: [{inlineData: imagePart}, {text: userPrompt}],
+              }
+            : userPrompt,
+          config: {
+            systemInstruction: SYSTEM_INSTRUCTION,
+            responseMimeType: 'application/json',
+            responseSchema: RESPONSE_SCHEMA,
+            ...(isFlashLite
+              ? {thinkingConfig: {thinkingLevel: ThinkingLevel.MINIMAL}}
+              : supportsLowThinking
+                ? {thinkingConfig: {thinkingLevel: ThinkingLevel.LOW}}
+                : {}),
+          },
+        }),
+        timeoutPromise,
+      ]);
+
+      const rawText = response.text?.trim() ?? '';
+      const text = rawText
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/```$/i, '')
+        .trim();
+
+      if (!text) {
+        return {
+          status: 502,
+          body: {
+            error:
+              'The analysis service returned an empty response. Please try again.',
+            code: 'MALFORMED_AI_RESPONSE',
+          },
+        };
+      }
+
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        return {
+          status: 502,
+          body: {
+            error:
+              'The analysis response was not formatted properly. Please click Retry Analysis.',
+            code: 'MALFORMED_AI_RESPONSE',
+          },
+        };
+      }
+
+      const validated = validateAnalysisResult(parsed, transcript);
+      if (!validated) {
+        return {
+          status: 502,
+          body: {
+            error:
+              'The analysis output did not pass safety validation. Please retry.',
+            code: 'MALFORMED_AI_RESPONSE',
+          },
+        };
+      }
+
+      if (serverResponseCache.size >= CACHE_MAX_ENTRIES) {
+        const oldestKey = serverResponseCache.keys().next().value;
+        if (oldestKey) serverResponseCache.delete(oldestKey);
+      }
+      serverResponseCache.set(cacheKey, {
+        expiresAt: Date.now() + CACHE_TTL_MS,
+        result: validated,
+      });
+
+      return {
+        status: 200,
+        body: validated,
+      };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+
+      if (message === 'GEMINI_TIMEOUT') {
+        return {
+          status: 504,
+          body: {
+            error:
+              'The analysis took too long to respond. Please check your connection and retry, or follow the Emergency Help steps immediately.',
+            code: 'TIMEOUT',
+          },
+        };
+      }
+
+      if (
+        message.includes('API_KEY_INVALID') ||
+        message.includes('PERMISSION_DENIED') ||
+        /\b403\b/.test(message)
+      ) {
+        return {
+          status: 503,
+          body: {
+            error:
+              'The server Gemini API key is invalid or lacks permission. Please verify GEMINI_API_KEY in Settings > Secrets.',
+            code: 'API_NOT_CONFIGURED',
+          },
+        };
+      }
+
+      if (
+        message.includes('RESOURCE_EXHAUSTED') ||
+        /\b429\b/.test(message)
+      ) {
+        return {
+          status: 429,
+          body: {
+            error:
+              'Free Gemini API quota is temporarily exhausted. Please wait a minute and retry when quota resets, or use Offline Emergency Help or Sample Scenario demos right now.',
+            code: 'RATE_LIMITED',
+          },
+        };
+      }
+
+      return {
+        status: 502,
+        body: {
+          error:
+            'Unable to complete AI analysis right now. Please try again, or use the Emergency Help checklist immediately if you are being pressured.',
+          code: 'UPSTREAM_ERROR',
+        },
+      };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  const requestPromise = executeSingleRequest().finally(() => {
+    inFlightRequests.delete(cacheKey);
+  });
+  inFlightRequests.set(cacheKey, requestPromise);
+  return requestPromise;
 }

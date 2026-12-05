@@ -45,6 +45,7 @@ interface HomeDashboardProps {
   onOpenVerification: () => void;
   onOpenScamDrills: () => void;
   onSelectScenario: (scenario: ScamScenario) => void;
+  onPreviewSampleDemo: (scenario: ScamScenario) => void;
 }
 
 export function HomeDashboard({
@@ -59,6 +60,7 @@ export function HomeDashboard({
   onOpenVerification,
   onOpenScamDrills,
   onSelectScenario,
+  onPreviewSampleDemo,
 }: HomeDashboardProps) {
   const [checkedItems, setCheckedItems] = useState<string[]>([]);
 
@@ -285,14 +287,23 @@ export function HomeDashboard({
                   {scenario.summary}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => onSelectScenario(scenario)}
-                className="mt-4 inline-flex min-h-[40px] w-full items-center justify-between rounded-lg border border-slate-700/80 bg-[#080E1A]/90 px-3 py-2 text-xs font-semibold text-slate-100 transition-colors hover:border-yellow-400/60 hover:text-yellow-300"
-              >
-                <span>Load in analyser</span>
-                <ArrowRight className="h-3.5 w-3.5 text-yellow-400" />
-              </button>
+              <div className="mt-4 flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => onSelectScenario(scenario)}
+                  className="inline-flex min-h-[40px] w-full items-center justify-between rounded-lg border border-slate-700/80 bg-[#080E1A]/90 px-3 py-2 text-xs font-semibold text-slate-100 transition-colors hover:border-yellow-400/60 hover:text-yellow-300"
+                >
+                  <span>Load in analyser</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-yellow-400" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onPreviewSampleDemo(scenario)}
+                  className="inline-flex min-h-[36px] w-full items-center justify-center rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-1.5 text-[11px] font-medium text-sky-300 transition-colors hover:border-sky-400/50 hover:text-sky-200"
+                >
+                  View Sample Demo (Not AI)
+                </button>
+              </div>
             </SpotlightCard>
           ))}
         </div>

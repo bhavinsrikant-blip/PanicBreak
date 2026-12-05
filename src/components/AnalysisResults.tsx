@@ -223,7 +223,9 @@ export function AnalysisResults({
 
   const handleCopySafetyInstructions = async () => {
     const lines = [
-      `PANICBREAK SAFETY BRIEFING (${meta.label})`,
+      result.isSampleDemo
+        ? `PANICBREAK FICTIONAL SAMPLE DEMO (${meta.label} — NOT LIVE AI ANALYSIS)`
+        : `PANICBREAK SAFETY BRIEFING (${meta.label})`,
       `Category: ${result.scamCategory}`,
       '',
       `Summary: ${result.summary}`,
@@ -269,6 +271,31 @@ export function AnalysisResults({
       aria-labelledby="results-heading"
       className="mx-auto max-w-5xl space-y-6"
     >
+      {result.isSampleDemo && (
+        <div
+          role="note"
+          className="rounded-2xl border border-sky-400/50 bg-sky-950/50 p-4 sm:p-5 text-sm text-sky-100"
+        >
+          <div className="flex items-start gap-3">
+            <Info className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" />
+            <div>
+              <p className="font-display text-sm font-bold text-white sm:text-base">
+                Fictional Sample Demo Output (Not Live Gemini AI Analysis)
+              </p>
+              <p className="mt-1 leading-relaxed text-sky-200">
+                You are viewing a pre-written educational walkthrough for{' '}
+                <strong className="text-white">
+                  {result.sampleScenarioTitle ?? 'this built-in sample scenario'}
+                </strong>
+                . No Gemini API quota was used. To test real text or
+                screenshots with live AI, return to the Analyser when quota is
+                available.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Top Risk Banner */}
       <div className={`rounded-2xl border p-6 sm:p-8 ${meta.containerClass}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">

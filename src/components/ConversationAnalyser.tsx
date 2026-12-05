@@ -37,6 +37,27 @@ const ALLOWED_IMAGE_MIMES = new Set<AllowedImageMime>([
   'image/webp',
 ]);
 const MAX_SCREENSHOT_BYTES = 2.5 * 1024 * 1024;
+const MIN_TEXT_ONLY_LENGTH = 8;
+
+// In-memory session cache (never written to localStorage/sessionStorage to preserve privacy)
+const SESSION_CACHE_MAX = 30;
+const sessionAnalysisCache = new Map<string, ScamAnalysisResult>();
+
+function buildSessionCacheKey(
+  transcript: string,
+  interactionType: InteractionType,
+  claimedIdentity: ClaimedIdentity,
+  screenshot: UploadedScreenshot | null
+): string {
+  const imageSig = screenshot
+    ? `${screenshot.mimeType}:${screenshot.sizeBytes}:${screenshot.base64.slice(0, 64)}:${screenshot.base64.slice(-64)}`
+    : '';
+  return `${interactionType}::${claimedIdentity}::${transcript}::${imageSig}`;
+}
+
+export function clearClientSessionCacheForTests(): void {
+  sessionAnalysisCache.clear();
+}
 
 interface ConversationAnalyserProps {
   transcript: string;
@@ -67,8 +88,10 @@ export function ConversationAnalyser({
   const [isLoading, setIsLoading] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [isQuotaExhausted, setIsQuotaExhausted] = useState(false);
   const [screenshot, setScreenshot] = useState<UploadedScreenshot | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const isInFlightRef = useRef(false);
 
   useEffect(() => {
     if (
@@ -139,12 +162,22 @@ export function ConversationAnalyser({
   };
 
   const runAnalysis = async () => {
+    if (isInFlightRef.current) return;
+
     setApiError(null);
+    setIsQuotaExhausted(false);
 
     const trimmed = transcript.trim();
     if (!trimmed && !screenshot) {
       setValidationError(
         'Please paste the suspicious message/transcript or upload a screenshot before analysing.'
+      );
+      return;
+    }
+
+    if (!screenshot && trimmed.length < MIN_TEXT_ONLY_LENGTH) {
+      setValidationError(
+        `Please enter at least ${MIN_TEXT_ONLY_LENGTH} characters (or upload a screenshot) so there is enough context to analyse without wasting free quota.`
       );
       return;
     }
@@ -156,6 +189,20 @@ export function ConversationAnalyser({
       return;
     }
 
+    // Check active in-memory session cache before making any network or Gemini API call
+    const cacheKey = buildSessionCacheKey(
+      trimmed,
+      interactionType,
+      claimedIdentity,
+      screenshot
+    );
+    const cachedResult = sessionAnalysisCache.get(cacheKey);
+    if (cachedResult) {
+      setValidationError(null);
+      onAnalysisSuccess(cachedResult);
+      return;
+    }
+
     if (!isOnline) {
       setApiError(
         'You appear to be offline. Gemini AI analysis requires an active internet connection, but Emergency Help guidance is available offline right now.'
@@ -164,6 +211,7 @@ export function ConversationAnalyser({
     }
 
     setValidationError(null);
+    isInFlightRef.current = true;
     setIsLoading(true);
 
     try {
@@ -191,13 +239,26 @@ export function ConversationAnalyser({
       }
 
       if (!response.ok) {
+        const errCode =
+          data &&
+          typeof data === 'object' &&
+          'code' in data &&
+          typeof (data as {code: unknown}).code === 'string'
+            ? (data as {code: string}).code
+            : '';
+        const isQuotaError =
+          response.status === 429 || errCode === 'RATE_LIMITED';
+        setIsQuotaExhausted(isQuotaError);
+
         const message =
           data &&
           typeof data === 'object' &&
           'error' in data &&
           typeof (data as {error: unknown}).error === 'string'
             ? (data as {error: string}).error
-            : 'The analysis request could not be completed. Please try again.';
+            : isQuotaError
+              ? 'Free Gemini API quota is temporarily exhausted. Please retry once quota resets, or use Offline Emergency Help or Sample Scenario demos.'
+              : 'The analysis request could not be completed. Please try again.';
         setApiError(message);
         return;
       }
@@ -209,12 +270,19 @@ export function ConversationAnalyser({
         return;
       }
 
-      onAnalysisSuccess(data as ScamAnalysisResult);
+      const result = data as ScamAnalysisResult;
+      if (sessionAnalysisCache.size >= SESSION_CACHE_MAX) {
+        const oldestKey = sessionAnalysisCache.keys().next().value;
+        if (oldestKey) sessionAnalysisCache.delete(oldestKey);
+      }
+      sessionAnalysisCache.set(cacheKey, result);
+      onAnalysisSuccess(result);
     } catch {
       setApiError(
         'Could not reach the analysis service. Please check your connection and retry, or open Emergency Help immediately.'
       );
     } finally {
+      isInFlightRef.current = false;
       setIsLoading(false);
     }
   };
@@ -462,7 +530,7 @@ export function ConversationAnalyser({
             </div>
           )}
 
-          {/* API Failure / Configuration Error with Retry */}
+          {/* API Failure / Free Quota Exhausted Error with Manual Retry */}
           {apiError && (
             <div
               role="alert"
@@ -471,6 +539,11 @@ export function ConversationAnalyser({
               <div className="flex items-start gap-3">
                 <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-red-400" />
                 <div className="flex-1 space-y-3">
+                  {isQuotaExhausted && (
+                    <p className="text-xs font-bold uppercase tracking-wide text-amber-300">
+                      Free Tier Quota Temporarily Exhausted
+                    </p>
+                  )}
                   <p className="leading-relaxed">{apiError}</p>
                   <div className="flex flex-wrap gap-2.5">
                     <button
@@ -480,15 +553,24 @@ export function ConversationAnalyser({
                       className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-red-500 disabled:opacity-60"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
-                      Retry Analysis
+                      {isQuotaExhausted ? 'Retry When Quota Resets' : 'Retry Analysis'}
                     </button>
                     <button
                       type="button"
                       onClick={onOpenEmergency}
                       className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-red-400/40 bg-transparent px-4 py-2 text-xs font-semibold text-red-200 hover:bg-red-950/60"
                     >
-                      Go to Emergency Steps
+                      Go to Offline Emergency Steps
                     </button>
+                    {isQuotaExhausted && (
+                      <button
+                        type="button"
+                        onClick={onOpenScamDrills}
+                        className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-yellow-300 hover:border-yellow-400/50"
+                      >
+                        Browse Sample Scenario Demos
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

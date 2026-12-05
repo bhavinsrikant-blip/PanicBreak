@@ -17,7 +17,7 @@ import {HomeDashboard} from './components/HomeDashboard';
 import {OfflineBanner} from './components/OfflineBanner';
 import {ScamSimulator} from './components/ScamSimulator';
 import {VerificationCentre} from './components/VerificationCentre';
-import type {ScamScenario} from './data/scamData';
+import {getSampleDemoResult, type ScamScenario} from './data/scamData';
 import type {
   ClaimedIdentity,
   InteractionType,
@@ -72,6 +72,19 @@ export default function App() {
     setAnalysisResult(null);
     setAutoFocusCounter((c) => c + 1);
     setActiveView('analyser');
+  };
+
+  const handlePreviewSampleDemo = (scenario: ScamScenario) => {
+    const demoResult = getSampleDemoResult(scenario.id);
+    if (!demoResult) {
+      handleSelectScenario(scenario);
+      return;
+    }
+    setTranscript(scenario.transcript);
+    setInteractionType(scenario.interactionType);
+    setClaimedIdentity(scenario.claimedIdentity);
+    setAnalysisResult(demoResult);
+    setActiveView('results');
   };
 
   const handleAnalyseAnother = () => {
@@ -209,6 +222,7 @@ export default function App() {
             onOpenVerification={() => navigateTo('verify')}
             onOpenScamDrills={() => navigateTo('simulator')}
             onSelectScenario={handleSelectScenario}
+            onPreviewSampleDemo={handlePreviewSampleDemo}
           />
         )}
 
@@ -273,7 +287,10 @@ export default function App() {
         )}
 
         {activeView === 'simulator' && (
-          <ScamSimulator onSelectScenario={handleSelectScenario} />
+          <ScamSimulator
+            onSelectScenario={handleSelectScenario}
+            onPreviewSampleDemo={handlePreviewSampleDemo}
+          />
         )}
       </main>
 

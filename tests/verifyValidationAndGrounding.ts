@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import {
   analyzeConversation,
   checkRateLimit,
+  clearServerAnalysisCacheForTests,
+  getSelectedModel,
   groundEvidenceInTranscript,
   MAX_TRANSCRIPT_LENGTH,
   validateAnalysisResult,
 } from '../server/analyzeHandler.ts';
+import {getSampleDemoResult, SAMPLE_SCENARIOS} from '../src/data/scamData.ts';
 
 async function runDeterministicChecks() {
   // 1. Verbatim evidence grounding checks
@@ -189,7 +192,57 @@ async function runDeterministicChecks() {
   }
   assert.equal(checkRateLimit(testIp), false);
 
-  console.log('ALL DETERMINISTIC VALIDATION, GROUNDING, AND RATE-LIMIT CHECKS PASSED');
+  // 7. Free-Tier model selection & paid/deprecated model block checks
+  const prevModel = process.env.GEMINI_MODEL;
+  try {
+    delete process.env.GEMINI_MODEL;
+    assert.equal(getSelectedModel(), 'gemini-3.1-flash-lite');
+
+    process.env.GEMINI_MODEL = 'gemini-4-neon';
+    assert.equal(
+      getSelectedModel(),
+      'gemini-3.1-flash-lite',
+      'Paid-only model override must fall back to Free-Tier default'
+    );
+
+    process.env.GEMINI_MODEL = 'gemini-2.0-flash';
+    assert.equal(
+      getSelectedModel(),
+      'gemini-3.1-flash-lite',
+      'Deprecated model override must fall back to Free-Tier default'
+    );
+
+    process.env.GEMINI_MODEL = 'gemini-4-hydrogen';
+    assert.equal(getSelectedModel(), 'gemini-4-hydrogen');
+  } finally {
+    if (prevModel === undefined) {
+      delete process.env.GEMINI_MODEL;
+    } else {
+      process.env.GEMINI_MODEL = prevModel;
+    }
+    clearServerAnalysisCacheForTests();
+  }
+
+  // 8. Built-in sample demo fallback completeness & verbatim grounding checks
+  for (const scenario of SAMPLE_SCENARIOS) {
+    const demo = getSampleDemoResult(scenario.id);
+    assert.ok(demo, `Missing sample demo for ${scenario.id}`);
+    assert.equal(demo.isSampleDemo, true);
+    for (const rf of demo.redFlags) {
+      assert.ok(
+        groundEvidenceInTranscript(rf.evidence, scenario.transcript),
+        `Sample demo redFlag evidence not verbatim in ${scenario.id}: ${rf.evidence}`
+      );
+    }
+    for (const t of demo.manipulationTactics) {
+      assert.ok(
+        groundEvidenceInTranscript(t.evidence, scenario.transcript),
+        `Sample demo tactic evidence not verbatim in ${scenario.id}: ${t.evidence}`
+      );
+    }
+  }
+
+  console.log('ALL DETERMINISTIC VALIDATION, GROUNDING, AND FREE-TIER CHECKS PASSED');
 }
 
 runDeterministicChecks().catch((err) => {

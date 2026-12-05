@@ -3,7 +3,11 @@ import express from 'express';
 import http from 'http';
 import path from 'path';
 import {fileURLToPath} from 'url';
-import {analyzeConversation, isApiConfigured} from './server/analyzeHandler.ts';
+import {
+  analyzeConversation,
+  getSelectedModel,
+  isApiConfigured,
+} from './server/analyzeHandler.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -20,6 +24,7 @@ async function startServer() {
     res.json({
       ok: true,
       configured: isApiConfigured(),
+      model: getSelectedModel(),
     });
   });
 
