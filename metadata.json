@@ -1,0 +1,6 @@
+{
+  "name": "PanicBreak",
+  "description": "Pause. Verify. Protect. AI-powered scam intervention and social-engineering prevention Progressive Web App.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

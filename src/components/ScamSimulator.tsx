@@ -1,0 +1,87 @@
+import {ArrowRight, FlaskConical, ShieldCheck} from 'lucide-react';
+import {SAMPLE_SCENARIOS, type ScamScenario} from '../data/scamData';
+
+interface ScamSimulatorProps {
+  onSelectScenario: (scenario: ScamScenario) => void;
+}
+
+export function ScamSimulator({onSelectScenario}: ScamSimulatorProps) {
+  return (
+    <section
+      aria-labelledby="simulator-heading"
+      className="mx-auto max-w-5xl space-y-8"
+    >
+      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6 sm:p-8">
+        <div className="flex items-center gap-2.5 text-sm font-medium text-yellow-400">
+          <FlaskConical className="h-5 w-5" />
+          <span>Interactive Scam Simulator</span>
+        </div>
+        <h1
+          id="simulator-heading"
+          className="mt-3 font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl [text-wrap:balance]"
+        >
+          Practise spotting hook-stage manipulation
+        </h1>
+        <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">
+          Choose a realistic scenario below to load it directly into the AI
+          Conversation Analyser. Each sample is sent live to the Gemini model so
+          you can inspect how PanicBreak evaluates real warning signs—and how it
+          handles legitimate messages without false alarms.
+        </p>
+      </div>
+
+      <div className="grid gap-5 md:grid-cols-2">
+        {SAMPLE_SCENARIOS.map((scenario) => (
+          <article
+            key={scenario.id}
+            className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0F172A] p-6 transition-colors hover:border-slate-700"
+          >
+            <div>
+              <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
+                <span
+                  className={
+                    scenario.isBenignExample
+                      ? 'text-emerald-400'
+                      : 'text-yellow-400'
+                  }
+                >
+                  {scenario.categoryLabel}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{scenario.interactionType}</span>
+                <span aria-hidden="true">·</span>
+                <span>{scenario.claimedIdentity}</span>
+              </div>
+
+              <h2 className="mt-2.5 font-display text-xl font-bold text-white">
+                {scenario.title}
+              </h2>
+
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                {scenario.summary}
+              </p>
+
+              <div className="mt-4 rounded-xl border border-slate-800 bg-[#080E1A] p-3.5 text-xs leading-relaxed text-slate-400 line-clamp-4">
+                {scenario.transcript}
+              </div>
+            </div>
+
+            <div className="mt-5 pt-2">
+              <button
+                type="button"
+                onClick={() => onSelectScenario(scenario)}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-yellow-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition-colors hover:bg-yellow-300"
+              >
+                {scenario.isBenignExample ? (
+                  <ShieldCheck className="h-4 w-4" />
+                ) : null}
+                <span>Load into AI Analyser</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
