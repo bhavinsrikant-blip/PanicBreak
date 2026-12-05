@@ -11,7 +11,7 @@ export function ScamSimulator({onSelectScenario}: ScamSimulatorProps) {
       aria-labelledby="simulator-heading"
       className="mx-auto max-w-5xl space-y-8"
     >
-      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6 sm:p-8">
+      <div className="rounded-2xl border border-slate-800 bg-[#0F172A]/85 backdrop-blur-md p-6 sm:p-8">
         <div className="flex items-center gap-2.5 text-sm font-medium text-yellow-400">
           <FlaskConical className="h-5 w-5" />
           <span>Interactive Scam Simulator</span>
@@ -34,7 +34,7 @@ export function ScamSimulator({onSelectScenario}: ScamSimulatorProps) {
         {SAMPLE_SCENARIOS.map((scenario) => (
           <article
             key={scenario.id}
-            className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0F172A] p-6 transition-colors hover:border-slate-700"
+            className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0F172A]/85 backdrop-blur-md p-6 transition-colors hover:border-slate-700"
           >
             <div>
               <div className="flex items-center gap-2 text-xs font-medium text-slate-400">

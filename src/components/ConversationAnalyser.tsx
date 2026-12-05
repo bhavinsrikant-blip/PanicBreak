@@ -151,7 +151,7 @@ export function ConversationAnalyser({
 
   return (
     <section aria-labelledby="analyser-heading" className="space-y-6">
-      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6 sm:p-8">
+      <div className="rounded-2xl border border-slate-800 bg-[#0F172A]/85 backdrop-blur-md p-6 sm:p-8">
         <div className="flex flex-col justify-between gap-4 border-b border-slate-800 pb-6 sm:flex-row sm:items-end">
           <div>
             <h2

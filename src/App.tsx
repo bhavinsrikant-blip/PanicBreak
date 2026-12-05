@@ -7,6 +7,10 @@ import {
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {AnalysisResults} from './components/AnalysisResults';
+import {
+  BackgroundCanvas,
+  type BackgroundIntensity,
+} from './components/BackgroundCanvas';
 import {ConversationAnalyser} from './components/ConversationAnalyser';
 import {EmergencyMode} from './components/EmergencyMode';
 import {HomeDashboard} from './components/HomeDashboard';
@@ -76,10 +80,19 @@ export default function App() {
     setActiveView('analyser');
   };
 
+  const backgroundIntensity: BackgroundIntensity =
+    activeView === 'home'
+      ? 'prominent'
+      : activeView === 'emergency'
+        ? 'off'
+        : 'subtle';
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#080E1A] text-slate-50">
+    <div className="relative flex min-h-screen flex-col text-slate-50">
+      <BackgroundCanvas intensity={backgroundIntensity} />
+
       {/* Top Bar (3-zone contract) */}
-      <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#080E1A]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#080E1A]/85 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 px-4 sm:h-16 sm:px-6">
           {/* Zone 1: Brand wordmark */}
           <button
@@ -177,10 +190,12 @@ export default function App() {
         </div>
       </header>
 
-      <OfflineBanner onOpenEmergency={() => openEmergency(true)} />
+      <div className="relative z-20">
+        <OfflineBanner onOpenEmergency={() => openEmergency(true)} />
+      </div>
 
       {/* Main Content Viewport */}
-      <main className="flex-1 px-4 py-6 pb-24 sm:px-6 sm:py-10 md:pb-12">
+      <main className="relative z-10 flex-1 px-4 py-6 pb-24 sm:px-6 sm:py-10 md:pb-12">
         {activeView === 'home' && (
           <HomeDashboard
             transcript={transcript}
@@ -263,7 +278,7 @@ export default function App() {
       </main>
 
       {/* Quiet Footer */}
-      <footer className="hidden md:block border-t border-slate-800/80 bg-[#080E1A] px-6 py-8 text-xs text-slate-400">
+      <footer className="relative z-10 hidden md:block border-t border-slate-800/80 bg-[#080E1A]/85 px-6 py-8 text-xs text-slate-400 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <p className="font-semibold text-slate-200">

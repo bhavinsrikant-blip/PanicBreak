@@ -27,7 +27,7 @@ export function VerificationCentre({
       aria-labelledby="verification-heading"
       className="mx-auto max-w-5xl space-y-8"
     >
-      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6 sm:p-8">
+      <div className="rounded-2xl border border-slate-800 bg-[#0F172A]/85 backdrop-blur-md p-6 sm:p-8">
         <div className="flex items-center gap-2.5 text-sm font-medium text-emerald-400">
           <ShieldCheck className="h-5 w-5" />
           <span>Trusted Verification Centre</span>
@@ -47,7 +47,7 @@ export function VerificationCentre({
 
       {/* Why Caller ID, Video, and Callbacks Can Mislead */}
       <div className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
+        <div className="rounded-2xl border border-slate-800 bg-[#0F172A]/85 backdrop-blur-md p-6">
           <div className="flex items-center gap-3">
             <PhoneForwarded className="h-5 w-5 text-yellow-400" />
             <h2 className="font-display text-lg font-bold text-white">
@@ -62,7 +62,7 @@ export function VerificationCentre({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
+        <div className="rounded-2xl border border-slate-800 bg-[#0F172A]/85 backdrop-blur-md p-6">
           <div className="flex items-center gap-3">
             <VideoOff className="h-5 w-5 text-amber-400" />
             <h2 className="font-display text-lg font-bold text-white">
@@ -87,7 +87,7 @@ export function VerificationCentre({
           {VERIFICATION_GUIDES.map((guide) => (
             <article
               key={guide.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0F172A] p-6"
+              className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0F172A]/85 backdrop-blur-md p-6"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -134,7 +134,7 @@ export function VerificationCentre({
       </div>
 
       {/* Official Government Reporting Links */}
-      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6 sm:p-8">
+      <div className="rounded-2xl border border-slate-800 bg-[#0F172A]/85 backdrop-blur-md p-6 sm:p-8">
         <h2 className="font-display text-xl font-bold text-white">
           Official Reporting & Emergency Channels
         </h2>

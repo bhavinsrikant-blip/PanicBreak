@@ -200,7 +200,7 @@ export function AnalysisResults({
 
       {/* Two-Column Action Plan: Immediate Protective Actions & Verification Steps */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
+        <div className="rounded-2xl border border-slate-800 bg-[#0F172A]/85 backdrop-blur-md p-6">
           <div className="flex items-center gap-2.5 border-b border-slate-800 pb-4">
             <ShieldCheck className="h-5 w-5 text-emerald-400" />
             <h3 className="font-display text-lg font-bold text-white">
@@ -219,7 +219,7 @@ export function AnalysisResults({
           </ol>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
+        <div className="rounded-2xl border border-slate-800 bg-[#0F172A]/85 backdrop-blur-md p-6">
           <div className="flex items-center gap-2.5 border-b border-slate-800 pb-4">
             <CheckCircle2 className="h-5 w-5 text-yellow-400" />
             <h3 className="font-display text-lg font-bold text-white">
@@ -240,7 +240,7 @@ export function AnalysisResults({
       </div>
 
       {/* Identified Red Flags & Evidence */}
-      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6 sm:p-8">
+      <div className="rounded-2xl border border-slate-800 bg-[#0F172A]/85 backdrop-blur-md p-6 sm:p-8">
         <h3 className="font-display text-lg font-bold text-white">
           Evidence & Red Flags Identified
         </h3>

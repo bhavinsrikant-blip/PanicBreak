@@ -63,7 +63,7 @@ export function HomeDashboard({
         aria-labelledby="hero-heading"
         className="grid gap-6 lg:grid-cols-12 lg:items-stretch"
       >
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0F172A] p-6 sm:p-8 lg:col-span-7">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0F172A]/82 backdrop-blur-md p-6 sm:p-8 lg:col-span-7">
           <div>
             <p className="text-sm font-semibold tracking-wide text-yellow-400">
               Pause. Verify. Protect.
@@ -105,7 +105,7 @@ export function HomeDashboard({
         </div>
 
         {/* Right Column: Quick Safety Checklist */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0F172A] p-6 sm:p-8 lg:col-span-5">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#0F172A]/82 backdrop-blur-md p-6 sm:p-8 lg:col-span-5">
           <div>
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-lg font-bold text-white">
@@ -186,7 +186,7 @@ export function HomeDashboard({
       {/* Sample Scenarios Strip */}
       <section
         aria-labelledby="home-samples-heading"
-        className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6 sm:p-8"
+        className="rounded-2xl border border-slate-800 bg-[#0F172A]/82 backdrop-blur-md p-6 sm:p-8"
       >
         <div className="flex flex-col justify-between gap-3 border-b border-slate-800 pb-5 sm:flex-row sm:items-center">
           <div>
