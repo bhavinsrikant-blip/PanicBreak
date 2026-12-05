@@ -305,7 +305,7 @@ export default function App() {
               Verification Guide
             </button>
             <a
-              href="https://cybercrime.gov.in"
+              href="https://cybercrime.gov.in/"
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-yellow-400"

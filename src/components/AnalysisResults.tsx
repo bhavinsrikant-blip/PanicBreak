@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  FileText,
   HelpCircle,
   Info,
   LifeBuoy,
@@ -227,6 +228,13 @@ export function AnalysisResults({
       '',
       `Summary: ${result.summary}`,
       '',
+      ...(result.extractedText
+        ? [
+            'EXTRACTED SCREENSHOT TEXT:',
+            result.extractedText,
+            '',
+          ]
+        : []),
       ...(result.manipulationTactics.length > 0
         ? [
             'DETECTED MANIPULATION TACTICS:',
@@ -305,6 +313,19 @@ export function AnalysisResults({
           </p>
         </div>
       </div>
+
+      {/* Extracted Text from Uploaded Screenshot (if applicable) */}
+      {result.extractedText && (
+        <div className="rounded-2xl border border-sky-500/30 bg-[#0B1120] p-5 sm:p-6">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-sky-300">
+            <FileText className="h-4 w-4 text-sky-400" />
+            <span>Text Extracted from Uploaded Screenshot</span>
+          </div>
+          <p className="mt-2.5 whitespace-pre-wrap rounded-xl border border-slate-800 bg-[#080E1A] p-4 font-mono text-xs leading-relaxed text-slate-200">
+            {result.extractedText}
+          </p>
+        </div>
+      )}
 
       {/* Action Buttons Row */}
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">

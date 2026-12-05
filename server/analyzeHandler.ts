@@ -11,6 +11,9 @@ import {
   type TacticRiskLevel,
 } from '../src/types/analysis.ts';
 
+const VALID_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const MAX_IMAGE_BASE64_CHARS = 3_600_000; // ~2.6 MB binary ceiling under Vercel 4.5 MB body limit
+
 export {CLAIMED_IDENTITIES, INTERACTION_TYPES, MAX_TRANSCRIPT_LENGTH};
 
 const VALID_RISK_LEVELS: ReadonlySet<string> = new Set([
@@ -99,22 +102,23 @@ MANDATORY TACTIC TAXONOMY (check all 10 categories):
 10. Requests for upfront payments — registration fees, refundable kit/laptop deposits, training fees, customs/courier clearance charges, or processing fees before payout/joining.
 
 STRICT EVIDENCE & GROUNDING RULES (MANDATORY):
-1. ONLY report tactics and red flags that are directly supported by text inside <untrusted_transcript>.
-2. In every "evidence" field, copy an EXACT verbatim quote from <untrusted_transcript> (do NOT invent, paraphrase, or extrapolate quotes that are not present in the submitted text).
-3. For every detected tactic in "manipulationTactics", include:
+1. If a screenshot or image is attached, first transcribe all visible text accurately and verbatim into "extractedText". If no image is attached, set "extractedText" to "".
+2. ONLY report tactics and red flags that are directly supported by text inside <untrusted_transcript> or "extractedText" from the attached screenshot.
+3. In every "evidence" field, copy an EXACT verbatim quote from <untrusted_transcript> or "extractedText" (do NOT invent, paraphrase, or extrapolate quotes that are not present in the submitted text or screenshot).
+4. For every detected tactic in "manipulationTactics", include:
    - tactic: clear name from the 10 categories above (or concise plain-English label).
-   - evidence: exact verbatim quote from <untrusted_transcript>.
+   - evidence: exact verbatim quote from <untrusted_transcript> or "extractedText".
    - explanation: 1-2 short, plain sentences explaining why it is suspicious.
    - riskLevel: LOW, MEDIUM, HIGH, or CRITICAL for that tactic.
    - recommendedAction: one concrete, immediate action the user should take right now.
-4. Distinguish clearly between:
+5. Distinguish clearly between:
    - SCAM / HIGH-RISK HOOK (HIGH or CRITICAL): active threats, secrecy, OTP/credential/remote-access demands, upfront fees, or coercive payment pressure.
    - SUSPICIOUS / PARTIAL SIGNALS (MEDIUM): ambiguous or incomplete warning signs that need independent verification.
    - LEGITIMATE / ROUTINE COMMUNICATION (LOW): ordinary clinic appointment reminders, genuine informational bank alerts (that explicitly warn never to share OTP/PIN and ask no payment/click), real interview scheduling emails with official company domain and zero fees, or ordinary personal family/friend chats. When riskLevel is LOW, return empty arrays [] for redFlags and manipulationTactics.
-   - INSUFFICIENT CONTEXT (INCONCLUSIVE): very short fragments (e.g., "Call me back urgent", "Hello?") lacking sender claims, requests, or context. Explain clearly what information is missing.
-5. NEVER equate a LOW risk result with guaranteed safety. Always remind the reader to verify independently before paying or sharing details.
-6. NEVER claim to know or confirm the real identity of a caller/sender from text alone, and NEVER claim to detect AI voice cloning or video deepfakes from text alone (state text-only limits clearly in limitations).
-7. Where relevant to active financial fraud or threats, mention India's cyber fraud helpline 1930, https://cybercrime.gov.in/, and 112 for immediate physical danger. Never invent fake bank or police phone numbers.`;
+   - INSUFFICIENT CONTEXT (INCONCLUSIVE): very short fragments (e.g., "Call me back urgent", "Hello?") or unreadable/blank screenshots lacking sender claims, requests, or context. Explain clearly what information is missing.
+6. NEVER equate a LOW risk result with guaranteed safety. For JobShield / job and internship offers, NEVER claim an offer is 100% genuine or 100% fraudulent—explain specific evidence observed and independent verification steps (official company careers portal, corporate email domain, university placement cell, zero-fee rule).
+7. NEVER claim to know or confirm the real identity of a caller/sender from text or screenshots alone, and NEVER claim to detect AI voice cloning or video deepfakes from text alone (state text/screenshot limits clearly in limitations).
+8. Where relevant to active financial fraud or threats, mention India's cyber fraud helpline 1930, https://cybercrime.gov.in/, and 112 for immediate physical danger. Never invent fake bank or police phone numbers.`;
 
 const RESPONSE_SCHEMA = {
   type: Type.OBJECT,
@@ -134,6 +138,11 @@ const RESPONSE_SCHEMA = {
       type: Type.STRING,
       description:
         '2-3 short, calm plain-English sentences suitable for students, elderly readers, and first-time smartphone users explaining what is happening and why this risk level was chosen without claiming guaranteed safety.',
+    },
+    extractedText: {
+      type: Type.STRING,
+      description:
+        'If a screenshot or image was supplied, accurate verbatim transcription of all visible text from the image. Otherwise empty string "".',
     },
     redFlags: {
       type: Type.ARRAY,
@@ -356,6 +365,12 @@ export function validateAnalysisResult(
     return null;
   }
 
+  const extractedText =
+    typeof obj.extractedText === 'string' ? obj.extractedText.trim() : '';
+  const groundingCorpus = [transcript, extractedText]
+    .filter((part) => part.trim().length > 0)
+    .join('\n');
+
   const redFlags: RedFlagItem[] = [];
   for (const item of obj.redFlags) {
     if (!item || typeof item !== 'object') continue;
@@ -367,7 +382,10 @@ export function validateAnalysisResult(
       rf.signal.trim() &&
       rf.explanation.trim()
     ) {
-      const grounded = groundEvidenceInTranscript(rf.evidence, transcript);
+      const grounded = groundEvidenceInTranscript(
+        rf.evidence,
+        groundingCorpus
+      );
       if (grounded) {
         redFlags.push({
           signal: rf.signal.trim(),
@@ -394,7 +412,10 @@ export function validateAnalysisResult(
         t.explanation.trim() &&
         t.recommendedAction.trim()
       ) {
-        const grounded = groundEvidenceInTranscript(t.evidence, transcript);
+        const grounded = groundEvidenceInTranscript(
+          t.evidence,
+          groundingCorpus
+        );
         if (grounded) {
           manipulationTactics.push({
             tactic: t.tactic.trim(),
@@ -414,7 +435,7 @@ export function validateAnalysisResult(
   );
   if (!hasIdentityLimitation) {
     limitations.push(
-      'Text analysis cannot confirm the real identity of a caller or sender, nor can it detect voice or video deepfakes.'
+      'Text and screenshot analysis cannot confirm the real identity of a caller, recruiter, or sender, nor can it detect voice/video deepfakes or edited images.'
     );
   }
   const hasGuaranteeLimitation = limitations.some(
@@ -424,12 +445,12 @@ export function validateAnalysisResult(
   );
   if (!hasGuaranteeLimitation) {
     limitations.push(
-      'A LOW risk result means no strong scam patterns were seen in this text—it is not a guarantee of safety, and this tool does not provide legal advice.'
+      'A LOW risk result means no strong scam patterns were seen in this material—it is not a guarantee of safety, and this tool does not provide legal advice.'
     );
   }
 
   const riskLevel = obj.riskLevel as RiskLevel;
-  // Ensure LOW / INCONCLUSIVE never retain spurious red flags or tactics if none grounded
+  // Ensure LOW never retains spurious red flags or tactics
   const finalRedFlags = riskLevel === 'LOW' ? [] : redFlags.slice(0, 10);
   const finalTactics =
     riskLevel === 'LOW' ? [] : manipulationTactics.slice(0, 10);
@@ -438,6 +459,7 @@ export function validateAnalysisResult(
     riskLevel,
     scamCategory: obj.scamCategory.trim(),
     summary: obj.summary.trim(),
+    ...(extractedText ? {extractedText} : {}),
     redFlags: finalRedFlags,
     manipulationTactics: finalTactics,
     immediateActions: sanitizeStringArray(obj.immediateActions, [
@@ -486,12 +508,68 @@ export async function analyzeConversation(
   const rawTranscript = typeof body.transcript === 'string' ? body.transcript : '';
   const transcript = rawTranscript.trim();
 
-  if (!transcript) {
+  // Validate optional screenshot payload (for JobShield / chat / SMS screenshots)
+  let imagePart: {mimeType: string; data: string} | null = null;
+  const hasImageFields =
+    body.imageBase64 !== undefined || body.imageMimeType !== undefined;
+
+  if (hasImageFields) {
+    const rawMime =
+      typeof body.imageMimeType === 'string' ? body.imageMimeType.trim() : '';
+    const rawBase64 =
+      typeof body.imageBase64 === 'string' ? body.imageBase64 : '';
+
+    if (rawBase64.trim() || rawMime) {
+      if (!VALID_IMAGE_MIMES.has(rawMime)) {
+        return {
+          status: 400,
+          body: {
+            error:
+              'Unsupported screenshot format. Please upload a PNG, JPG, or WebP image.',
+            code: 'INVALID_IMAGE',
+          },
+        };
+      }
+
+      const stripped = rawBase64
+        .replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '')
+        .replace(/\s+/g, '');
+
+      if (!stripped || !/^[A-Za-z0-9+/=]+$/.test(stripped)) {
+        return {
+          status: 400,
+          body: {
+            error:
+              'The uploaded screenshot could not be read cleanly. Please select a valid PNG, JPG, or WebP image.',
+            code: 'INVALID_IMAGE',
+          },
+        };
+      }
+
+      if (stripped.length > MAX_IMAGE_BASE64_CHARS) {
+        return {
+          status: 400,
+          body: {
+            error:
+              'The uploaded screenshot exceeds the 2.5 MB size limit. Please upload a smaller or cropped screenshot.',
+            code: 'IMAGE_TOO_LARGE',
+          },
+        };
+      }
+
+      imagePart = {
+        mimeType: rawMime,
+        data: stripped,
+      };
+    }
+  }
+
+  if (!transcript && !imagePart) {
     return {
       status: 400,
       body: {
         error:
-          'Please paste or enter the suspicious message or call transcript before running an analysis.',
+          'Please paste the suspicious message or upload a screenshot before running an analysis.',
         code: 'EMPTY_INPUT',
       },
     };
@@ -545,10 +623,14 @@ export async function analyzeConversation(
   const userPrompt = [
     `Interaction channel: ${interactionType}`,
     `Claimed identity of the other party: ${claimedIdentity}`,
+    imagePart
+      ? 'Screenshot attached: YES. First transcribe all visible text verbatim into extractedText, then analyse both the extracted screenshot text and any typed context below.'
+      : 'Screenshot attached: NO.',
     '',
     'Analyse the following untrusted conversation transcript for scam and social-engineering indicators:',
     '<untrusted_transcript>',
-    transcript,
+    transcript ||
+      '(No typed transcript provided—extract and analyse all visible text from the attached screenshot.)',
     '</untrusted_transcript>',
   ].join('\n');
 
@@ -565,10 +647,16 @@ export async function analyzeConversation(
     const supportsThinkingLevel =
       model.startsWith('gemini-4') || model.startsWith('gemini-3');
 
+    const contents = imagePart
+      ? {
+          parts: [{inlineData: imagePart}, {text: userPrompt}],
+        }
+      : userPrompt;
+
     const callModel = async () => {
       return ai.models.generateContent({
         model,
-        contents: userPrompt,
+        contents,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
           responseMimeType: 'application/json',

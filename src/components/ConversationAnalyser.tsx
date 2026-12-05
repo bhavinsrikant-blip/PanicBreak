@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  ImagePlus,
   Loader2,
   Lock,
   RefreshCw,
@@ -7,8 +8,9 @@ import {
   ShieldAlert,
   Trash2,
   WifiOff,
+  X,
 } from 'lucide-react';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {
   CLAIMED_IDENTITIES,
   INTERACTION_TYPES,
@@ -19,6 +21,22 @@ import {
 } from '../types/analysis';
 import {SAMPLE_SCENARIOS} from '../data/scamData';
 import {useOnlineStatus} from '../hooks/useOnlineStatus';
+
+type AllowedImageMime = 'image/png' | 'image/jpeg' | 'image/webp';
+
+interface UploadedScreenshot {
+  name: string;
+  sizeBytes: number;
+  mimeType: AllowedImageMime;
+  base64: string;
+}
+
+const ALLOWED_IMAGE_MIMES = new Set<AllowedImageMime>([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+]);
+const MAX_SCREENSHOT_BYTES = 2.5 * 1024 * 1024;
 
 interface ConversationAnalyserProps {
   transcript: string;
@@ -49,23 +67,84 @@ export function ConversationAnalyser({
   const [isLoading, setIsLoading] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [screenshot, setScreenshot] = useState<UploadedScreenshot | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (validationError && transcript.trim().length > 0) {
+    if (
+      validationError &&
+      (transcript.trim().length > 0 || screenshot !== null)
+    ) {
       setValidationError(null);
     }
-  }, [transcript, validationError]);
+  }, [transcript, screenshot, validationError]);
 
   const charCount = transcript.length;
   const isOverLimit = charCount > MAX_TRANSCRIPT_LENGTH;
+
+  const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setApiError(null);
+
+    if (!ALLOWED_IMAGE_MIMES.has(file.type as AllowedImageMime)) {
+      setValidationError(
+        'Unsupported image format. Please upload a PNG, JPG, or WebP screenshot.'
+      );
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size > MAX_SCREENSHOT_BYTES) {
+      setValidationError(
+        'Screenshot is larger than 2.5 MB. Please upload a smaller or cropped PNG, JPG, or WebP image.'
+      );
+      e.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = dataUrl.indexOf(',');
+      const base64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : '';
+      if (!base64) {
+        setValidationError(
+          'Could not read the selected screenshot. Please try another image.'
+        );
+        return;
+      }
+      setValidationError(null);
+      setScreenshot({
+        name: file.name,
+        sizeBytes: file.size,
+        mimeType: file.type as AllowedImageMime,
+        base64,
+      });
+    };
+    reader.onerror = () => {
+      setValidationError(
+        'Could not read the selected screenshot. Please try another image.'
+      );
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const clearScreenshot = () => {
+    setScreenshot(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
   const runAnalysis = async () => {
     setApiError(null);
 
     const trimmed = transcript.trim();
-    if (!trimmed) {
+    if (!trimmed && !screenshot) {
       setValidationError(
-        'Please paste or enter the suspicious message or call transcript before analysing.'
+        'Please paste the suspicious message/transcript or upload a screenshot before analysing.'
       );
       return;
     }
@@ -95,6 +174,12 @@ export function ConversationAnalyser({
           transcript: trimmed,
           interactionType,
           claimedIdentity,
+          ...(screenshot
+            ? {
+                imageBase64: screenshot.base64,
+                imageMimeType: screenshot.mimeType,
+              }
+            : {}),
         }),
       });
 
@@ -280,10 +365,70 @@ export function ConversationAnalyser({
               rows={7}
               value={transcript}
               onChange={(e) => onChangeTranscript(e.target.value)}
-              placeholder="Paste the SMS, WhatsApp chat, email, or notes on what the caller is saying (for example: 'He says he is from CBI and I must stay on video call and pay ₹50,000...')"
+              placeholder="Paste the SMS, WhatsApp chat, job/internship offer, email, or notes on what the caller is saying (for example: 'He says he is from CBI and I must stay on video call and pay ₹50,000...')"
               aria-invalid={Boolean(validationError) || isOverLimit}
               className="mt-1.5 block w-full rounded-xl border border-slate-700 bg-[#080E1A] p-4 text-sm leading-relaxed text-white placeholder:text-slate-500 focus:border-yellow-400 focus:outline-none"
             />
+          </div>
+
+          {/* Optional Screenshot Upload (JobShield offers, WhatsApp/SMS chats) */}
+          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-medium text-slate-200">
+                  Optional Screenshot Upload{' '}
+                  <span className="text-xs font-normal text-sky-400">
+                    (JobShield offer letters, WhatsApp, SMS)
+                  </span>
+                </p>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  PNG, JPG, or WebP up to 2.5 MB. Visible text is extracted and
+                  checked live—not stored by default.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  id="screenshot-upload"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleScreenshotChange}
+                  className="sr-only"
+                />
+                <label
+                  htmlFor="screenshot-upload"
+                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-100 transition-colors hover:border-yellow-400/50 hover:text-yellow-300"
+                >
+                  <ImagePlus className="h-4 w-4 text-sky-400" />
+                  <span>
+                    {screenshot ? 'Replace Screenshot' : 'Upload Screenshot'}
+                  </span>
+                </label>
+
+                {screenshot && (
+                  <button
+                    type="button"
+                    onClick={clearScreenshot}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-300 hover:border-red-500/40 hover:text-red-300"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {screenshot && (
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-sky-500/30 bg-sky-950/20 px-3 py-2 text-xs text-sky-200">
+                <span className="truncate font-medium">
+                  Attached: {screenshot.name}
+                </span>
+                <span className="shrink-0 font-mono text-sky-300">
+                  {Math.max(1, Math.round(screenshot.sizeBytes / 1024))} KB
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Empty / Length Validation Message */}
@@ -370,11 +515,12 @@ export function ConversationAnalyser({
                 )}
               </button>
 
-              {transcript.length > 0 && !isLoading && (
+              {(transcript.length > 0 || screenshot !== null) && !isLoading && (
                 <button
                   type="button"
                   onClick={() => {
                     onChangeTranscript('');
+                    clearScreenshot();
                     setValidationError(null);
                     setApiError(null);
                   }}

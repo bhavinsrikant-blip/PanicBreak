@@ -106,7 +106,49 @@ async function runDeterministicChecks() {
   assert.equal(lowValidated.redFlags.length, 0);
   assert.equal(lowValidated.manipulationTactics.length, 0);
 
-  // 4. Input validation checks
+  // 4. Screenshot extractedText grounding (when transcript is empty)
+  const screenshotValidated = validateAnalysisResult(
+    {
+      riskLevel: 'HIGH',
+      scamCategory: 'JobShield · Advance-Fee Internship Fraud',
+      summary:
+        'An internship offer screenshot demands an upfront registration fee without a real interview.',
+      extractedText:
+        'Congratulations! Selected for Remote Internship. Pay ₹1,499 registration & certificate fee via UPI before 6 PM.',
+      redFlags: [
+        {
+          signal: 'Upfront registration fee demand',
+          evidence: 'Pay ₹1,499 registration & certificate fee via UPI',
+          explanation: 'Legitimate internships never require payment to join.',
+        },
+        {
+          signal: 'Hallucinated claim',
+          evidence: 'Send your passport copy now',
+          explanation: 'Not in screenshot text; must be filtered out.',
+        },
+      ],
+      manipulationTactics: [
+        {
+          tactic: 'Requests for upfront payments',
+          evidence: 'Pay ₹1,499 registration & certificate fee via UPI',
+          explanation: 'Charging a fee for an internship certificate is a scam signal.',
+          riskLevel: 'HIGH',
+          recommendedAction: 'Do not pay and verify via official company careers page.',
+        },
+      ],
+      immediateActions: ['Do not transfer ₹1,499 or reply with personal documents.'],
+      verificationSteps: ['Verify on the company official website careers portal.'],
+      confidence: 'HIGH',
+      limitations: [],
+    },
+    ''
+  );
+  assert.ok(screenshotValidated);
+  assert.ok(screenshotValidated.extractedText?.includes('₹1,499'));
+  assert.equal(screenshotValidated.redFlags.length, 1);
+  assert.equal(screenshotValidated.manipulationTactics.length, 1);
+
+  // 5. Input & screenshot validation checks
   const emptyRes = await analyzeConversation({transcript: '   '}, '127.0.0.99');
   assert.equal(emptyRes.status, 400);
   assert.equal((emptyRes.body as {code: string}).code, 'EMPTY_INPUT');
@@ -118,7 +160,29 @@ async function runDeterministicChecks() {
   assert.equal(longRes.status, 400);
   assert.equal((longRes.body as {code: string}).code, 'INPUT_TOO_LONG');
 
-  // 5. Rate limiter check (30 requests allowed, 31st blocked)
+  const badMimeRes = await analyzeConversation(
+    {
+      transcript: '',
+      imageBase64: 'AAAA',
+      imageMimeType: 'image/gif',
+    },
+    '127.0.0.97'
+  );
+  assert.equal(badMimeRes.status, 400);
+  assert.equal((badMimeRes.body as {code: string}).code, 'INVALID_IMAGE');
+
+  const oversizedImgRes = await analyzeConversation(
+    {
+      transcript: '',
+      imageBase64: 'A'.repeat(3_600_005),
+      imageMimeType: 'image/png',
+    },
+    '127.0.0.96'
+  );
+  assert.equal(oversizedImgRes.status, 400);
+  assert.equal((oversizedImgRes.body as {code: string}).code, 'IMAGE_TOO_LARGE');
+
+  // 6. Rate limiter check (30 requests allowed, 31st blocked)
   const testIp = '192.0.2.77';
   for (let i = 0; i < 30; i++) {
     assert.equal(checkRateLimit(testIp), true);

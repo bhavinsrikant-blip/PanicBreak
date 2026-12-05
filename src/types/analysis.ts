@@ -52,6 +52,7 @@ export interface ScamAnalysisResult {
   riskLevel: RiskLevel;
   scamCategory: string;
   summary: string;
+  extractedText?: string;
   redFlags: RedFlagItem[];
   manipulationTactics: DetectedTacticItem[];
   immediateActions: string[];
@@ -64,6 +65,8 @@ export interface AnalyzeRequestPayload {
   transcript: string;
   interactionType: InteractionType;
   claimedIdentity: ClaimedIdentity;
+  imageBase64?: string;
+  imageMimeType?: 'image/png' | 'image/jpeg' | 'image/webp';
 }
 
 export interface AnalyzeErrorResponse {
@@ -72,6 +75,8 @@ export interface AnalyzeErrorResponse {
     | 'EMPTY_INPUT'
     | 'INPUT_TOO_LONG'
     | 'INVALID_INPUT'
+    | 'INVALID_IMAGE'
+    | 'IMAGE_TOO_LARGE'
     | 'RATE_LIMITED'
     | 'API_NOT_CONFIGURED'
     | 'UPSTREAM_ERROR'

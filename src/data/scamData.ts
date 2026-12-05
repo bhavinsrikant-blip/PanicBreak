@@ -150,6 +150,30 @@ Because we only have 2 seats left today, you don't need a technical interview. T
 Once you send the payment screenshot here, our director will release your joining letter immediately. Do not delay or your slot goes to the next candidate.`,
   },
   {
+    id: 'fake-internship-certificate',
+    title: 'Fake Internship Demanding Certificate & Registration Fee',
+    categoryLabel: 'JobShield · Advance-Fee Internship Fraud',
+    summary:
+      'Unsolicited internship offer promises guaranteed placement and stipend with no interview, then demands a registration and certificate fee.',
+    interactionType: 'WhatsApp message',
+    claimedIdentity: 'Employer / recruiter',
+    transcript: `Dear Student, congratulations! You have been directly selected for the Python & AI Remote Internship (Stipend ₹25,000/month + Assured PPO) with no technical interview required.
+To confirm your internship seat and unlock your verified completion certificate ID before 6:00 PM today, please pay the mandatory ₹1,499 registration and certificate processing fee via UPI now.
+Do not miss this final slot—reply with your transaction ID immediately.`,
+  },
+  {
+    id: 'legit-job-interview',
+    title: 'Legitimate Campus / Recruiter Interview Invite (Baseline)',
+    categoryLabel: 'JobShield · Legitimate Recruitment Example',
+    summary:
+      'Standard corporate email scheduling a technical interview via an official careers portal with zero fees or urgency traps.',
+    interactionType: 'Email',
+    claimedIdentity: 'Employer / recruiter',
+    isBenignExample: true,
+    transcript: `Hi Priya, thank you for applying for the Software Engineer Intern role at Acme Cloud Systems through our official careers portal.
+Our engineering team would like to schedule a 45-minute technical interview on Thursday at 3:00 PM IST via Google Meet. Please select a slot on your candidate dashboard or reply to careers@acmecloud.example with your availability. Note: Acme Cloud Systems never charges any registration, training, or certificate fee at any stage.`,
+  },
+  {
     id: 'benign-appointment-reminder',
     title: 'Routine Appointment Reminder (Baseline Check)',
     categoryLabel: 'Legitimate Communication Example',
@@ -234,7 +258,7 @@ export const VERIFICATION_GUIDES: VerificationGuideItem[] = [
 export const OFFICIAL_REPORTING_LINKS = [
   {
     label: 'National Cyber Crime Reporting Portal',
-    url: 'https://cybercrime.gov.in',
+    url: 'https://cybercrime.gov.in/',
     description:
       'Official Indian Ministry of Home Affairs portal to report cyber fraud and online scams.',
   },
